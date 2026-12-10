@@ -5,7 +5,7 @@
 # Atlantis for AWS SAM Deployments
 # Starter 00 - Basic API Gateway and Lambda using NodeJS
 # Author: Chad Kluck - 63klabs.net
-# Version: v2.0.4/2025-09-03
+# Version: v2.0.5/2026-12-09
 
 # Documentation, Issues/Feature Requests, Latest Updates, and Security Reports on GitHub:
 # https://github.com/63Klabs/atlantis-starter-00-basic-apigw-lambda-nodejs
@@ -379,13 +379,20 @@ Resources:
         PolicyDocument:
           Statement:
 
-          - Sid: LambdaAccessToWriteLogs
+          # CloudWatch Logs uses two ARN forms. Fn::GetAtt Arn on AWS::Logs::LogGroup returns a Log Stream ARN
+          # (it ends in :*), which authorizes only the log stream actions. Log group actions need the plain
+          # Log Group ARN. From April 26, 2027 AWS no longer accepts a Log Stream ARN for log group actions.
+          - Sid: LambdaAccessToWriteLogStreams
             Action:
-            - logs:CreateLogGroup
             - logs:CreateLogStream
             - logs:PutLogEvents
             Effect: Allow
-            Resource: !GetAtt AppLogGroup.Arn
+            Resource: !GetAtt AppLogGroup.Arn # Log Stream ARN (ends in :*)
+          - Sid: LambdaAccessToCreateLogGroup
+            Action:
+            - logs:CreateLogGroup
+            Effect: Allow
+            Resource: !Sub 'arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:${AppLogGroup}' # Log Group ARN (Ref is the log group name)
 
   # -- Lambda permissions allowing API Gateway to Execute it --
   #    For gradual deployments to work properly, API Gateway needs permission to invoke both:
